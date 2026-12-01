@@ -15,6 +15,9 @@
 </head>
 <body>
 <main>
+<!-- Solo se ve con la app instalada en el movil, donde no hay flecha de atras del navegador.
+     Lo decide hoy.js al arrancar; aqui nace oculto. -->
+<button class="atras" id="atras" type="button" hidden aria-label="Volver a la pantalla anterior">←</button>
 <button class="tema" id="tema" type="button" aria-label="Cambiar entre tema claro y oscuro"></button>
 <h1>Growth con momentum</h1>
 <p class="sub">Las empresas de EE. UU. con más momentum que además crecen deprisa · se actualiza cada día laborable por la noche</p>
@@ -63,6 +66,7 @@
 <script>window.VERSION="__VER__";</script>
 <script src="reglas.js?v=__VER__"></script>
 <script src="puntuacion.js?v=__VER__"></script>
+<script src="rutas.js?v=__VER__"></script>
 <script src="app.js?v=__VER__"></script>
 <script src="hoy.js?v=__VER__"></script>
 <script src="seguimiento.js?v=__VER__"></script>

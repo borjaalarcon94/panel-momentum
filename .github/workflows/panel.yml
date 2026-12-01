@@ -38,6 +38,7 @@ jobs:
       - name: Reglas y puntuacion (bloquean)
         run: |
           node tests/reglas.test.js
+          node tests/rutas.test.js
           node tests/puntuacion.test.js
           node tests/integridad.test.js
           node tests/resultados.test.js

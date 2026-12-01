@@ -194,6 +194,17 @@ h1{letter-spacing:-.4px}
 .tema{position:absolute;top:0;right:0;border:1px solid var(--line);background:var(--card);color:var(--muted);
   border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;line-height:1}
 .tema:hover{color:var(--text)}
+/* La flecha de atras solo existe con la app instalada (ver hoy.js): se coloca en el hueco de la
+   izquierda del encabezado, simetrica al boton de tema, para no empujar nada de la pantalla. */
+.atras{position:absolute;top:0;left:0;border:1px solid var(--line);background:var(--card);
+  color:var(--muted);border-radius:8px;padding:6px 11px;font-size:15px;line-height:1;cursor:pointer}
+.atras:hover{color:var(--text)}
+.atras[hidden]{display:none}
+/* La flecha va absoluta en la esquina, igual que el boton de tema, y TAPABA el principio del
+   titulo en el movil, que es justo donde se ve. Cuando esta, el contenido baja para dejarle su
+   linea. La clase la pone hoy.js al decidir que la flecha se enseña, asi que en el navegador
+   (donde no hay flecha) no se desperdicia ni un pixel. */
+body.con-atras main{padding-top:46px}
 main{position:relative}
 h1{padding-right:84px}
 @media (max-width:420px){h1{padding-right:70px}}

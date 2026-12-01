@@ -502,6 +502,9 @@ async function iniciar() {
      eso es justo lo que hay que ver primero al abrir. Va despues de pintar y descarga precios.json
      por su cuenta, asi que no retrasa nada. */
   avisaPosiciones();
+  /* Al final a proposito: restaurar la pestaña de la direccion puede pintar Resultados, y hasta
+     aqui no han corrido todos los init. Ver docs/rutas.js para por que hacia falta. */
+  if (window.arrancaNavegacion) window.arrancaNavegacion();
 }
 
 async function avisaPosiciones() {

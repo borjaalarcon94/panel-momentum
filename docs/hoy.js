@@ -248,6 +248,83 @@ const f=document.createElement('iframe');f.loading='lazy';f.title='Gráfico '+sy
 f.src='https://s.tradingview.com/widgetembed/?symbol='+encodeURIComponent(sym)+'&interval=D&style=1&theme='+osc+'&locale=es&hidesidetoolbar=1&hidetoptoolbar=1&saveimage=0&symboledit=0&withdateranges=1&studies=[]';
 if(abrir)w.appendChild(f);return w}
 
+/* NAVEGACION CON HISTORIAL (la traduccion pestaña <-> direccion vive en rutas.js, que es puro).
+
+   Las pestañas eran puro mostrar/ocultar: el boton de atras del navegador, o el gesto de atras del
+   movil, NO volvia a la pestaña anterior, SALIA DE LA APP. Ahora cada cambio de pestaña deja una
+   entrada en el historial, atras recorre las pestañas por las que has pasado, y la direccion dice
+   donde estas: recargar o guardar el enlace vuelve a abrir esa pestaña y no la inicial.
+
+   Se apoya en los manejadores de click que ya habia, en vez de duplicar lo que pinta cada pestaña:
+   volver atras SIMULA la pulsacion de la pestaña correspondiente, con RESTAURANDO levantado para
+   que esa pulsacion no meta a su vez una entrada nueva (si lo hiciera, atras no saldria nunca). */
+/* IDX = cuantas entradas de ESTA app quedan por detras de donde estas. Viaja dentro del estado,
+   no en una variable: contar "una menos por cada atras" acertaba al retroceder y mentia al avanzar,
+   y entonces la flecha propia desaparecia estando en Resultados. Con el indice dentro del estado,
+   ir y volver dan el mismo numero sin saber en que direccion se ha movido el usuario. */
+let SUB_ACTUAL='seg',ESTADO=null,RESTAURANDO=false,IDX=0;
+/* OJO con los dos nombres parecidos: HIST, que declara app.js, es el HISTORICO DE DIAS del panel;
+   HISTORIAL es la API de historial del NAVEGADOR. Al escribir esto se llamo HIST a la segunda y
+   hoy.js entero dejo de cargar (los <script> comparten ambito y const choca con const), que es un
+   fallo de los buenos: el test de humo lo caza al instante. Pero al renombrar, la linea de arriba
+   que SI queria el historico de dias se fue con el lote y el panel se quedo sin pintar el dia. */
+const HISTORIAL=typeof history!=='undefined'&&history&&typeof history.pushState==='function'?history:null;
+/* Instalada en el movil (manifest display:standalone) no hay flecha de atras del navegador en
+   ninguna parte: ahi, y SOLO ahi, se enseña una propia. En un navegador normal seria un duplicado
+   del boton que ya tiene, y esta pantalla no sobra sitio. */
+const EMPOTRADA=(typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches)
+  ||(typeof navigator!=='undefined'&&navigator.standalone===true);
+function botonDe(clase,clave,valor){
+  return Array.prototype.slice.call(document.querySelectorAll(clase))
+    .filter(x=>x.dataset&&x.dataset[clave]===valor)[0]}
+/* La flecha propia solo sale cuando hay sitio PROPIO al que volver. Sin contar las entradas que ha
+   metido esta app, atras podria sacarte a la pagina anterior del navegador, o a ninguna parte. */
+function pintaAtras(){const b=$('atras');if(!b)return;
+  const verla=!!(EMPOTRADA&&IDX>0);b.hidden=!verla;
+  if(document.body&&document.body.classList)document.body.classList.toggle('con-atras',verla)}
+function anota(v,s2){
+  const sitio={v:v,s:s2};
+  if(RESTAURANDO||!HISTORIAL||!window.RUTAS){ESTADO=sitio;return}
+  if(window.RUTAS.MISMO(ESTADO,sitio))return;   /* pulsar la pestaña en la que ya estas no apila */
+  ESTADO=sitio;
+  try{IDX++;HISTORIAL.pushState({v:v,s:s2,i:IDX},'',window.RUTAS.RUTA(v,s2));pintaAtras()}
+  catch(e){}}
+/* Lleva la pantalla a un sitio SIN tocar el historial: lo usan el gesto de atras y la apertura. */
+function aplica(sitio){
+  RESTAURANDO=true;
+  try{
+    if(sitio.v==='seg'){const bs=botonDe('.subtab','s',sitio.s);if(bs&&bs.onclick)bs.onclick()}
+    const bt=botonDe('.tab','v',sitio.v);if(bt&&bt.onclick)bt.onclick();
+    SUB_ACTUAL=sitio.v==='seg'?sitio.s:SUB_ACTUAL;
+    ESTADO=sitio;
+  }finally{RESTAURANDO=false}}
+/* Se llama al final del arranque, no desde aqui: aplica() puede pintar Resultados, y en initHoy
+   todavia no ha corrido initResultados(). */
+window.arrancaNavegacion=function(){
+  if(!window.RUTAS)return;
+  const sitio=window.RUTAS.DE_RUTA(typeof location!=='undefined'?location.hash:'');
+  ESTADO=sitio;
+  if(HISTORIAL){
+    IDX=0;
+    try{HISTORIAL.replaceState({v:sitio.v,s:sitio.s,i:0},'',window.RUTAS.RUTA(sitio.v,sitio.s))}catch(e){}
+    if(typeof addEventListener==='function')addEventListener('popstate',e=>{
+      const st=e&&e.state;
+      const destino=st&&st.v?{v:st.v,s:st.s}:window.RUTAS.DE_RUTA(location.hash);
+      IDX=st&&typeof st.i==='number'?st.i:0;
+      aplica(destino);
+      /* Una entrada SIN estado es una direccion escrita a mano, o de un enlace con otro hash: se
+         deja canonica, para que lo que se ve en la barra sea lo que se esta mirando. */
+      if(!st||!st.v){try{HISTORIAL.replaceState({v:destino.v,s:destino.s,i:IDX},'',
+        window.RUTAS.RUTA(destino.v,destino.s))}catch(e2){}}
+      pintaAtras()})}
+  const atras=$('atras');
+  if(atras)atras.onclick=()=>{if(HISTORIAL)HISTORIAL.back()};
+  pintaAtras();
+  /* Abrir directamente en una pestaña que no es la inicial: con la direccion por defecto esto no
+     hace nada, asi que no estorba al 99 % de las aperturas. */
+  if(!window.RUTAS.MISMO(sitio,{v:'seg',s:'seg'}))aplica(sitio);
+};
+
 window.initHoy=function(){
 $('dia').onchange=e=>window.cambiarDia(e.target.value);
 $('orden').onchange=e=>{S.orden=e.target.value;window.pinta()};
@@ -257,10 +334,12 @@ $('orden').onchange=e=>{S.orden=e.target.value;window.pinta()};
 document.querySelectorAll('.subtab').forEach(b=>b.onclick=()=>{const s2=b.dataset.s;
 document.querySelectorAll('.subtab').forEach(x=>x.setAttribute('aria-selected',x===b));
 $('vhoy').hidden=s2!=='hoy';$('vseg').hidden=s2!=='seg';
+SUB_ACTUAL=s2;anota('seg',s2);
 if(s2==='seg'&&window.seguimiento)window.seguimiento()});
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{const v=b.dataset.v;
 document.querySelectorAll('.tab').forEach(x=>x.setAttribute('aria-selected',x===b));
 $('grupo-seg').hidden=v!=='seg';$('vres').hidden=v!=='res';$('vpos').hidden=v!=='pos';$('vpar').hidden=v!=='par';
+anota(v,SUB_ACTUAL);
 if(v==='seg'&&window.seguimiento&&!$('vseg').hidden)window.seguimiento();
 if(v==='pos'&&window.posiciones)window.posiciones();
 if(v==='res'&&window.resultados)window.resultados();
