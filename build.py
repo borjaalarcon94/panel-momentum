@@ -10,6 +10,9 @@ import hashlib, json, statistics, subprocess, sys, time, urllib.request, datetim
 R = pathlib.Path(__file__).parent
 WEB = R / "docs"
 DATOS = WEB / "datos"      # los ficheros de cada dia se sirven tal cual: no se incrustan en el HTML
+# Dias entre semana en los que el mercado NO abrio (festivos de EE. UU.). Lo escribe el propio build
+# cuando detecta que no hay cierre nuevo; lo lee la prueba de huecos de la serie. Ver mas abajo.
+SIN_SESION = DATOS / "sin-sesion.json"
 GUARDAR = 10          # top que se guarda y se sigue cada dia
 EN_MARCHA = 5         # cumplen todo pero estan muy extendidas: se guardan aparte, no son entrada temprana
 DIAS = 90             # dias del resumen ligero que usa el seguimiento
@@ -107,6 +110,11 @@ def scan(body, intentos=3):
             if i + 1 < intentos:
                 time.sleep(5 * (i + 1))
     raise ultimo
+
+
+def dia_habil(f):
+    """Lunes a viernes. Un sabado sin sesion no es noticia y no hace falta anotarlo."""
+    return datetime.date.fromisoformat(f).weekday() < 5
 
 
 def redondea(v):
@@ -728,6 +736,24 @@ def main():
     if motivo:
         print(motivo + ": no se guarda el dia")
         acciones = None
+        # SE ANOTA QUE ESE DIA NO HUBO SESION. Hasta el 02/12/2026 no se anotaba, y la prueba que
+        # vigila huecos en la serie de cierres contaba festivo como dia de mercado perdido: el
+        # 26/11 (Accion de Gracias) la dejo en rojo, y como es de las que BLOQUEAN, el build dejo
+        # de publicar. Se perdieron los cierres del 30/11 y el 01/12, que ya no se pueden pedir.
+        # Lo anota quien lo observa, en vez de un calendario a mano que habria que ir manteniendo
+        # y que se olvidaria igual: si el mercado estuvo cerrado, build.py ya lo sabe aqui. Y si el
+        # build no llega a correr, no se anota nada y el hueco se denuncia, que es justo su oficio.
+        # Se lee con json directamente y no con leer(), que revienta si el fichero no existe y
+        # ademas envuelve las listas en {"acciones": ...}.
+        if dia_habil(hoy):
+            try:
+                cerrados = json.loads(SIN_SESION.read_text())
+                if not isinstance(cerrados, list):
+                    cerrados = []
+            except Exception:
+                cerrados = []
+            if hoy not in cerrados:
+                SIN_SESION.write_text(json.dumps(sorted(set(cerrados) | {hoy}), ensure_ascii=False))
     if acciones is not None:
         (DATOS / f"{hoy}.json").write_text(json.dumps(
             {"acciones": acciones, "enMarcha": en_marcha, "mercado": mercado, "referencia": ref,

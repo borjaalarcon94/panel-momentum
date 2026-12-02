@@ -152,14 +152,25 @@ print("\nLA SERIE DIARIA DE CIERRES NO TIENE HUECOS")
 import datetime as _d2, json as _j2
 _pr = _j2.loads((b.WEB / "precios.json").read_text())["dias"]
 _f = sorted(_pr)
+# Un dia entre semana SIN SESION no es un hueco: el 26/11/2026 (Accion de Gracias) esta prueba lo
+# conto como cierre perdido y, al ser de las que BLOQUEAN, dejo al panel sin publicar desde el 27/11.
+# Se perdieron los cierres del 30/11 y el 01/12, que TradingView ya no sirve. La lista la escribe el
+# propio build cuando detecta que el mercado no abrio (ver SIN_SESION en build.py): si el build no
+# llego a correr, no hay anotacion y el hueco se denuncia igual, que es para lo que esta la prueba.
+try:
+    _cerrados = set(_j2.loads((b.DATOS / "sin-sesion.json").read_text()))
+except Exception:
+    _cerrados = set()
 _huecos = []
 for _i in range(1, len(_f)):
     _a = _d2.date.fromisoformat(_f[_i - 1]); _b2 = _d2.date.fromisoformat(_f[_i])
     _t = _a + _d2.timedelta(days=1)
     while _t < _b2:
-        if _t.weekday() < 5: _huecos.append(_t.isoformat())
+        if _t.weekday() < 5 and _t.isoformat() not in _cerrados: _huecos.append(_t.isoformat())
         _t += _d2.timedelta(days=1)
 comprueba("ningun dia de mercado falta en precios.json", _huecos, [])
+comprueba("y los dias sin sesion estan anotados, no inventados",
+          sorted(_d for _d in _cerrados if _d2.date.fromisoformat(_d).weekday() >= 5), [])
 comprueba("las fechas van en orden", _f, sorted(_f))
 comprueba("ningun dia de la serie esta vacio", [x for x in _f if not _pr[x]], [])
 _fds = [x for x in _f if _d2.date.fromisoformat(x).weekday() >= 5]
